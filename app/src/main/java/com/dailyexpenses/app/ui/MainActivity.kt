@@ -42,6 +42,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -76,10 +77,37 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.YearMonth
 
 class MainActivity : ComponentActivity() {
+    /** Set when the user taps the "update available" notification. */
+    private val showUpdateRequest = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { DailyExpensesTheme { AppRoot() } }
+        handleIntent(intent)
+        setContent {
+            DailyExpensesTheme {
+                AppRoot(
+                    showUpdateRequested = showUpdateRequest.value,
+                    onUpdateRequestHandled = { showUpdateRequest.value = false },
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_SHOW_UPDATE, false) == true) {
+            showUpdateRequest.value = true
+            intent.removeExtra(EXTRA_SHOW_UPDATE)
+        }
+    }
+
+    companion object {
+        const val EXTRA_SHOW_UPDATE = "show_update"
     }
 }
 
@@ -93,7 +121,11 @@ private val requestedPermissions: Array<String> = buildList {
 }.toTypedArray()
 
 @Composable
-private fun AppRoot(vm: AppViewModel = viewModel()) {
+private fun AppRoot(
+    showUpdateRequested: Boolean,
+    onUpdateRequestHandled: () -> Unit,
+    vm: AppViewModel = viewModel(),
+) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(hasSmsPermission(context)) }
     var askedOnce by rememberSaveable { mutableStateOf(false) }
@@ -108,7 +140,24 @@ private fun AppRoot(vm: AppViewModel = viewModel()) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         granted = hasSmsPermission(context)
         if (granted) vm.sync(full = false)
+        vm.onResumed()
     }
+
+    LaunchedEffect(showUpdateRequested) {
+        if (showUpdateRequested) {
+            vm.checkForUpdates(userInitiated = true)
+            onUpdateRequestHandled()
+        }
+    }
+
+    val update by vm.update.collectAsState()
+    UpdateDialog(
+        state = update,
+        currentVersion = vm.versionName,
+        onUpdate = vm::startUpdate,
+        onOpenPermission = { context.startActivity(vm.permissionIntent()) },
+        onDismiss = vm::dismissUpdate,
+    )
 
     if (!granted) {
         PermissionScreen(
@@ -176,6 +225,16 @@ private fun MainScaffold(vm: AppViewModel) {
                             DropdownMenuItem(
                                 text = { Text("Reset & re-import") },
                                 onClick = { menuOpen = false; confirmReset = true },
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Check for updates") },
+                                onClick = { menuOpen = false; vm.checkForUpdates(userInitiated = true) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Version ${vm.versionName}") },
+                                onClick = {},
+                                enabled = false,
                             )
                         }
                     }
@@ -275,8 +334,8 @@ private fun PermissionScreen(showSettings: Boolean, onGrant: () -> Unit, onOpenS
             Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             Text(
-                "Private by design: messages are processed only on this phone. The app has no internet " +
-                    "permission, so nothing can leave your device. Personal chats are ignored.",
+                "Private by design: messages are processed and stored only on this phone and are never " +
+                    "uploaded. The internet is used only to check for app updates. Personal chats are ignored.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

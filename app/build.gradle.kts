@@ -5,6 +5,15 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Release versions come from the git tag in the Release workflow (v1.2.3 -> name 1.2.3, code 10203).
+val appVersionName = (findProperty("appVersionName") as String?) ?: "1.0.0"
+val appVersionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 1
+// Where the app looks for updates (the latest GitHub Release's update.json).
+val updateUrl = (findProperty("updateUrl") as String?)
+    ?: "https://github.com/Koteswara1996/Daily-Expenses-/releases/latest/download/update.json"
+// Release signing key, supplied by the Release workflow from repository secrets.
+val keystorePath: String? = System.getenv("SIGNING_KEYSTORE_PATH")
+
 android {
     namespace = "com.dailyexpenses.app"
     compileSdk = 35
@@ -13,12 +22,30 @@ android {
         applicationId = "com.dailyexpenses.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
+        buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
+    }
+
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            // Debug builds are signed with a per-machine key, so they can't take release updates.
+            buildConfigField("boolean", "UPDATES_ENABLED", "false")
+        }
         release {
+            buildConfigField("boolean", "UPDATES_ENABLED", "true")
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -33,6 +60,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -46,8 +74,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    debugImplementation("androidx.compose.ui:ui-tooling")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
