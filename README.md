@@ -58,6 +58,15 @@ git push origin v1.1.0
 ```
 The **Release** workflow tests the app, builds a signed APK (version name `1.1.0`, version code `10100`), and publishes a GitHub Release containing the APK and `update.json`. The tag message becomes the "What's new" text. Installed apps pick the update up from `releases/latest/download/update.json`. Version numbers must always increase.
 
+### Releasing without GitHub Actions
+If Actions isn't available, build the release on any computer with the Android SDK:
+```
+export SIGNING_KEYSTORE_PATH=/path/to/release.jks SIGNING_KEY_ALIAS=dailyexpenses
+export SIGNING_STORE_PASSWORD=... SIGNING_KEY_PASSWORD=...
+scripts/build-release.sh 1.1.0 "What's new in this version"
+```
+Then on GitHub open **Releases → Draft a new release**, type the tag `v1.1.0` (it must match the version), choose this branch as the target, and attach both files from `dist/`: `DailyExpenses-1.1.0.apk` and `update.json`. Click **Publish release**. The file names must stay exactly as built, because `update.json` points to the APK by name.
+
 ## Build locally
 Requires Android Studio (or JDK 17 plus the Android SDK).
 ```

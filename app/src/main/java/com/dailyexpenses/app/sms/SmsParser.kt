@@ -97,7 +97,8 @@ object SmsParser {
     private val vpaRegex = Regex("""\bvpa\s*:?\s*([\w.\-]+@[\w.\-]+)""", IC)
     private val atRegex = Regex("""\b(?:at|@)\s+$NOT_SELF$NAME$END""", IC)
     private val toRegex = Regex("""\b(?:to|towards|paid to|sent to|trf to|transfer to|for)\s+$NOT_SELF$NAME$END""", IC)
-    private val fromRegex = Regex("""\b(?:from|by)\s+$NOT_SELF$NAME$END""", IC)
+    private val fromRegex = Regex("""\bfrom\s+$NOT_SELF$NAME$END""", IC)
+    private val byRegex = Regex("""\bby\s+$NOT_SELF$NAME$END""", IC)
     private val creditedNameRegex = Regex("""[;.]\s*([A-Za-z][A-Za-z0-9 .&_-]{1,40}?)\s+credited\b""", IC)
     private val infoRegex = Regex("""\binfo[:\s-]+([A-Za-z0-9 &'._@/*-]{2,40}?)(?=[.,;]|\s+(?:avl|bal|on)\b|\s*$)""", IC)
 
@@ -253,7 +254,7 @@ object SmsParser {
     private fun findMerchant(text: String, type: TxnType): String? {
         upiPathRegex.find(text)?.let { cleanName(it.groupValues[1])?.let { n -> return n } }
         val order = when (type) {
-            TxnType.CREDIT -> listOf(fromRegex, vpaRegex, infoRegex)
+            TxnType.CREDIT -> listOf(fromRegex, byRegex, vpaRegex, infoRegex)
             else -> listOf(atRegex, creditedNameRegex, toRegex, vpaRegex, infoRegex)
         }
         for (r in order) {
@@ -271,6 +272,8 @@ object SmsParser {
         if (Regex("""^[\d.,:/\s-]+$""").matches(s)) return null
         if (Regex("""^(rs|inr|₹|a/?c|ac|your|card|account|the|you|us|bank|date|time|xx)\b""").containsMatchIn(l)) return null
         if (Regex("""^[x*]+\d+$""", IC).matches(s)) return null
+        // Payment channels are not merchants ("by NEFT from ACME LTD").
+        if (Regex("""^(neft|imps|rtgs|upi|atm|pos|ecs|nach|cash|net ?banking|cheque|chq|transfer)$""").matches(l)) return null
         if (Regex("""^\d{1,2}[-/ ]?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)""").containsMatchIn(l)) return null
         return s.take(40)
     }

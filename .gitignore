@@ -9,3 +9,4 @@ captures/
 *.jks
 *.keystore
 *.jks.b64
+dist/

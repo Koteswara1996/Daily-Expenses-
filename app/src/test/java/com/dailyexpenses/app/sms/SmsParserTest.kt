@@ -66,6 +66,7 @@ class SmsParserTest {
         assertEquals("Axis Bank", p.bank)
         assertEquals("Salary", p.category)
         assertEquals("NEFT", p.mode)
+        assertEquals("ACME TECHNOLOGIES PVT LTD SALARY", p.merchant)
     }
 
     @Test fun upiCreditFromPerson() {
