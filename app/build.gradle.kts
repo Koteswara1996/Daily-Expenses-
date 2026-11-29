@@ -10,7 +10,7 @@ val appVersionName = (findProperty("appVersionName") as String?) ?: "1.0.0"
 val appVersionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 1
 // Where the app looks for updates (the latest GitHub Release's update.json).
 val updateUrl = (findProperty("updateUrl") as String?)
-    ?: "https://github.com/MySoftwares1996/Daily-Expenses/releases/latest/download/update.json"
+    ?: "https://github.com/MySoftwares1996/Daily-Expense/releases/latest/download/update.json"
 // Release signing key, supplied by the Release workflow from repository secrets.
 val keystorePath: String? = System.getenv("SIGNING_KEYSTORE_PATH")
 
