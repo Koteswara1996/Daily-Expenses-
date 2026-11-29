@@ -13,7 +13,7 @@ set -euo pipefail
 
 VERSION="${1:?usage: scripts/build-release.sh <version like 1.2.3> [notes]}"
 NOTES="${2:-Bug fixes and improvements.}"
-REPO="${GITHUB_REPOSITORY:-Koteswara1996/Daily-Expenses-}"
+REPO="${GITHUB_REPOSITORY:-MySoftwares1996/Daily-Expenses}"
 
 IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
 if ! [[ "$MAJOR$MINOR$PATCH" =~ ^[0-9]+$ ]] || [ "$MINOR" -gt 99 ] || [ "$PATCH" -gt 99 ]; then
