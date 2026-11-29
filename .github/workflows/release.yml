@@ -1,13 +1,22 @@
 name: Release
 
-# Push a version tag to publish an over-the-air update:
-#   git tag -a v1.1.0 -m "What's new in this version"
-#   git push origin v1.1.0
+# Publish an over-the-air update, either:
+#  - Actions tab -> Release -> Run workflow, enter a version like 1.1.0 and the notes, or
+#  - push a version tag: git tag -a v1.1.0 -m "What's new"; git push origin v1.1.0
 # Installed apps find it through update.json on the latest release.
 
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 1.0.1 (must be higher than the last release)'
+        required: true
+      notes:
+        description: "What's new (shown in the app's update dialog)"
+        required: false
+        default: 'Bug fixes and improvements.'
 
 permissions:
   contents: write
@@ -25,15 +34,18 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Work out version from tag
+      - name: Work out version
         id: ver
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
-          NAME="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then NAME="${INPUT_VERSION#v}"; else NAME="${GITHUB_REF_NAME#v}"; fi
           IFS=. read -r MAJOR MINOR PATCH <<< "$NAME"
           if ! [[ "$MAJOR$MINOR$PATCH" =~ ^[0-9]+$ ]] || [ "$MINOR" -gt 99 ] || [ "$PATCH" -gt 99 ]; then
             echo "::error::Tag must look like v1.2.3 (minor and patch up to 99)"; exit 1
           fi
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "tag=v$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$((MAJOR * 10000 + MINOR * 100 + PATCH))" >> "$GITHUB_OUTPUT"
 
       - name: Restore signing key
@@ -61,18 +73,24 @@ jobs:
         env:
           NAME: ${{ steps.ver.outputs.name }}
           CODE: ${{ steps.ver.outputs.code }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          INPUT_NOTES: ${{ github.event.inputs.notes }}
         run: |
           APK="DailyExpenses-$NAME.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK"
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-          NOTES=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | sed '/-----BEGIN PGP/,$d')
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            NOTES="$INPUT_NOTES"
+          else
+            git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+            NOTES=$(git tag -l --format='%(contents)' "$TAG" | sed '/-----BEGIN PGP/,$d')
+          fi
           [ -z "$NOTES" ] && NOTES="Bug fixes and improvements."
           printf '%s\n' "$NOTES" > notes.md
           jq -n \
             --argjson versionCode "$CODE" \
             --arg versionName "$NAME" \
-            --arg apkUrl "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$APK" \
+            --arg apkUrl "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$APK" \
             --arg sha256 "$SHA" \
             --arg notes "$NOTES" \
             '{versionCode: $versionCode, versionName: $versionName, apkUrl: $apkUrl, sha256: $sha256, notes: $notes}' \
@@ -82,6 +100,8 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: Daily Expenses ${{ steps.ver.outputs.name }}
           body_path: notes.md
           files: |

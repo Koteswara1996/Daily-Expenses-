@@ -52,6 +52,9 @@ Android only installs an update if it is signed with the **same key** as the ins
 4. Back up `release.jks` and its passwords somewhere safe. Never commit the key file.
 
 ### Releasing a new version
+Easiest (works from a phone): **Actions → Release → Run workflow**, enter the version (e.g. `1.1.0`) and the "What's new" notes, then tap **Run workflow**.
+
+Or push a tag:
 ```
 git tag -a v1.1.0 -m "Better SBI message support; faster import"
 git push origin v1.1.0
