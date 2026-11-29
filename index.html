@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Daily Expenses</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Daily Expenses</h1>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-view="dashboard">Dashboard</button>
+      <button class="tab" data-view="transactions">Transactions</button>
+      <button class="tab" data-view="bills">Bills</button>
+      <button class="tab" data-view="settings">Settings</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- DASHBOARD -->
+    <section id="view-dashboard" class="view active">
+      <div class="toolbar">
+        <button class="icon-btn" id="prev-month" aria-label="Previous month">‹</button>
+        <input type="month" id="dash-month" />
+        <button class="icon-btn" id="next-month" aria-label="Next month">›</button>
+        <span class="spacer"></span>
+        <button class="btn" data-quick="income">+ Income</button>
+        <button class="btn primary" data-quick="expense">+ Expense</button>
+      </div>
+
+      <div class="cards">
+        <div class="card stat"><span class="label">Income</span><span class="value income" id="stat-income">0</span></div>
+        <div class="card stat"><span class="label">Expenses</span><span class="value expense" id="stat-expense">0</span></div>
+        <div class="card stat"><span class="label">Net balance</span><span class="value" id="stat-net">0</span></div>
+        <div class="card stat"><span class="label">Bills due (unpaid)</span><span class="value" id="stat-bills">0</span></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Spending by category</h2>
+          <div id="cat-chart" class="bars"></div>
+        </div>
+        <div class="card">
+          <h2>Upcoming &amp; overdue bills</h2>
+          <ul id="upcoming-bills" class="list"></ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Last 6 months</h2>
+        <div id="trend-chart"></div>
+      </div>
+
+      <div class="card">
+        <h2>Recent transactions</h2>
+        <table class="table"><tbody id="recent-tx"></tbody></table>
+      </div>
+    </section>
+
+    <!-- TRANSACTIONS -->
+    <section id="view-transactions" class="view">
+      <div class="toolbar wrap">
+        <input type="search" id="f-search" placeholder="Search notes / category…" />
+        <select id="f-type">
+          <option value="">All types</option>
+          <option value="expense">Expenses</option>
+          <option value="income">Income</option>
+        </select>
+        <select id="f-category"><option value="">All categories</option></select>
+        <input type="month" id="f-month" />
+        <button class="btn" id="f-clear">Clear</button>
+        <span class="spacer"></span>
+        <button class="btn primary" data-quick="expense">+ Add</button>
+      </div>
+      <div class="card">
+        <div class="summary-line" id="tx-summary"></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="hide-sm">Method</th><th class="num">Amount</th><th></th></tr></thead>
+            <tbody id="tx-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- BILLS -->
+    <section id="view-bills" class="view">
+      <div class="toolbar">
+        <h2 class="inline">Bills &amp; recurring payments</h2>
+        <span class="spacer"></span>
+        <button class="btn primary" id="add-bill">+ Add bill</button>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Bill</th><th>Category</th><th>Frequency</th><th>Next due</th><th>Status</th><th class="num">Amount</th><th></th></tr></thead>
+            <tbody id="bill-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Payment history</h2>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Paid on</th><th>Bill</th><th>For due date</th><th class="num">Amount</th></tr></thead>
+            <tbody id="bill-history"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="view-settings" class="view">
+      <div class="card">
+        <h2>Preferences</h2>
+        <label class="field">Currency symbol
+          <input id="set-currency" maxlength="4" />
+        </label>
+      </div>
+      <div class="card">
+        <h2>Categories</h2>
+        <div class="grid-2">
+          <div>
+            <h3>Expense</h3>
+            <div class="chips" id="cats-expense"></div>
+            <form class="inline-form" data-cat-type="expense"><input placeholder="New expense category" required /><button class="btn">Add</button></form>
+          </div>
+          <div>
+            <h3>Income</h3>
+            <div class="chips" id="cats-income"></div>
+            <form class="inline-form" data-cat-type="income"><input placeholder="New income category" required /><button class="btn">Add</button></form>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Data</h2>
+        <p class="muted">Everything is stored in this browser only. Back up regularly.</p>
+        <div class="toolbar wrap">
+          <button class="btn" id="export-csv">Export transactions (CSV)</button>
+          <button class="btn" id="export-json">Backup (JSON)</button>
+          <label class="btn">Restore backup<input type="file" id="import-json" accept=".json,application/json" hidden /></label>
+          <button class="btn danger" id="reset-all">Delete all data</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Transaction dialog -->
+  <dialog id="tx-dialog">
+    <form method="dialog" id="tx-form">
+      <h2 id="tx-title">Add transaction</h2>
+      <div class="segmented">
+        <label><input type="radio" name="type" value="expense" checked /> Expense</label>
+        <label><input type="radio" name="type" value="income" /> Income</label>
+      </div>
+      <label class="field">Amount <input name="amount" type="number" step="0.01" min="0.01" required /></label>
+      <label class="field">Category <select name="category" required></select></label>
+      <label class="field">Date <input name="date" type="date" required /></label>
+      <label class="field">Payment method
+        <select name="method">
+          <option>Cash</option><option>UPI</option><option>Debit card</option>
+          <option>Credit card</option><option>Bank transfer</option><option>Other</option>
+        </select>
+      </label>
+      <label class="field">Note <input name="note" maxlength="120" /></label>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary" value="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Bill dialog -->
+  <dialog id="bill-dialog">
+    <form method="dialog" id="bill-form">
+      <h2 id="bill-title">Add bill</h2>
+      <label class="field">Name <input name="name" required maxlength="60" placeholder="e.g. Electricity, Rent, Netflix" /></label>
+      <label class="field">Amount <input name="amount" type="number" step="0.01" min="0.01" required /></label>
+      <label class="field">Category <select name="category" required></select></label>
+      <label class="field">Next due date <input name="due" type="date" required /></label>
+      <label class="field">Repeats
+        <select name="frequency">
+          <option value="once">One-time</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly" selected>Monthly</option>
+          <option value="quarterly">Quarterly</option>
+          <option value="yearly">Yearly</option>
+        </select>
+      </label>
+      <label class="field">Note <input name="note" maxlength="120" /></label>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary" value="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
